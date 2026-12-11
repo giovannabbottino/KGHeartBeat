@@ -19,7 +19,6 @@ DECLARATION_TYPES = {RDFS.Class, OWL.Class, RDF.Property, OWL.ObjectProperty,
                      OWL.DatatypeProperty, OWL.AnnotationProperty}
 RDF_STRUCTURE_TYPES = {RDF.List, RDF.Seq, RDF.Bag, RDF.Alt, RDF.Statement}
 DEPRECATED_TYPES = {OWL.DeprecatedClass, OWL.DeprecatedProperty}
-LICENSE_PREDICATES = {DCTERMS.license, DC.rights}
 
 
 def ratio(numerator, denominator):
@@ -83,10 +82,6 @@ def evaluate(turtle):
     deprecated = {s for s, _, obj in graph.triples((None, RDF.type, None)) if obj in DEPRECATED_TYPES}
 
     duplicate_count = sum(count - 1 for count in Counter(triples).values() if count > 1)
-    same_as_count = sum(1 for _ in graph.triples((None, OWL.sameAs, None)))
-    external_links = sum(1 for _, p, obj in triples if p in {OWL.sameAs, RDFS.seeAlso} and
-                         isinstance(obj, URIRef))
-    licenses = sorted({str(obj) for p in LICENSE_PREDICATES for obj in graph.objects(None, p)})
 
     # Only locally observable dimensions participate in the score. Each component is
     # bounded to [0, 1], and the response reports what was excluded.
@@ -98,8 +93,6 @@ def evaluate(turtle):
         "conciseness": 1.0 - ratio(duplicate_count, max(triple_count, 1)),
         "understandability": ratio(len(labeled_resources), len(resources)),
         "interpretability": 1.0 - ratio(len(blank_nodes), max(len(resources), 1)),
-        "interlinking": min(1.0, ratio(same_as_count + external_links, max(len(resources), 1))),
-        "licensing": 1.0 if licenses else 0.0,
     }
     dimension_scores = {key: max(0.0, min(1.0, value)) for key, value in dimension_scores.items()}
     normalized_score = statistics.fmean(dimension_scores.values()) if dimension_scores else 0.0
@@ -118,9 +111,6 @@ def evaluate(turtle):
             "percentage_of_resources_with_labels": round(ratio(len(labeled_resources), len(resources)) * 100, 3),
             "languages": sorted(languages),
             "rdf_structures": rdf_structures,
-            "same_as_links": same_as_count,
-            "external_links": external_links,
-            "licenses": licenses,
             "empty_annotations": empty_annotations,
             "annotations_with_surrounding_whitespace": whitespace_annotations,
             "malformed_datatype_literals": malformed_datatypes,
@@ -133,6 +123,7 @@ def evaluate(turtle):
             "object_uri_length": uri_stats(objects),
         },
         "not_evaluated": [
+            "interlinking", "licensing",
             "availability", "performance", "security", "reputation", "currency",
             "volatility", "completeness", "believability", "verifiability"
         ],
